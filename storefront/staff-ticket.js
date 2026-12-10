@@ -3,6 +3,7 @@ import { ticketTotals } from '../fulfillment/shelf.js';
 import { action, anchor, badge, dom, heading, pane, paragraph, table } from './parts.js';
 import { get } from './http.js';
 import { controlFor } from './staff-controls.js';
+import { substitutionPanel } from './substitute-panel.js';
 
 function staged(ticket) {
   const totals = ticketTotals(ticket.units);
@@ -43,7 +44,8 @@ export async function show(context) {
     badge(ticket.status), ' 版本 ' + ticket.revision + ' · 交接代 ' + ticket.epoch);
   return [
     heading('现场办理', '取货单 ' + id.slice(-8).toUpperCase(), tag),
-    staged(ticket), controlFor(ticket, context), review(ticket, signal),
+    staged(ticket), substitutionPanel(ticket, context),
+    controlFor(ticket, context), review(ticket, signal),
     anchor('返回待办', '#station'),
   ].filter(Boolean);
 }

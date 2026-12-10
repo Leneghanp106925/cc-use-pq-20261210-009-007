@@ -69,7 +69,7 @@ function takeover(ticket, context) {
 
 export function controlFor(ticket, context) {
   if (ticket.status === 'blocked') return takeover(ticket, context);
-  if (ticket.status === 'manual') return transfer(ticket, context, true);
+  if (ticket.status === 'manual' || ticket.status === 'substituted') return transfer(ticket, context, true);
   if (['waiting', 'working'].includes(ticket.status)) return transfer(ticket, context, false);
   return null;
 }

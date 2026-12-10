@@ -11,6 +11,7 @@ async function compile(root, mode, shell) {
     const assets = await compiled.write({
       dir: output,
       format: 'es',
+      compact: true,
       entryFileNames: 'assets/counter-[hash].js',
       chunkFileNames: 'assets/[name]-[hash].js',
       inlineDynamicImports: mode === 'single',

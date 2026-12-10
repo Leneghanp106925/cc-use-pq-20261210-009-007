@@ -8,7 +8,19 @@ import { createLedger } from '../fulfillment/ledger.js';
 import { csv } from '../fulfillment/readout.js';
 import { createStreams } from './event-stream.js';
 
-const detail = /^\/api\/tickets\/(D-[0-9a-f-]{36})(?:\/(events|trace|proof\.csv|frame|take|manual|cancel))?$/;
+const detail = new RegExp('^/api/tickets/(D-[0-9a-f-]{36})(?:/('
+  + 'events|trace|proof\\.csv|frame|take|manual|cancel|customer'
+  + '|substitute(?:/(?:accept|withdraw))?'
+  + '|substitution(?:/(?:accept|withdraw))?'
+  + '|offer(?:/(?:accept|withdraw))?'
+  + '|accept-substitute|substitute-accept))?$');
+const postActions = new Set([
+  'frame', 'take', 'manual', 'cancel',
+  'substitute', 'substitute/accept', 'substitute/withdraw',
+  'substitution', 'substitution/accept', 'substitution/withdraw',
+  'offer', 'offer/accept', 'offer/withdraw',
+  'accept-substitute', 'substitute-accept',
+]);
 const chunk = /^\/assets\/[\w-]+\.js$/;
 
 function answer(response, data, options = {}) {
@@ -45,9 +57,12 @@ async function unpack(request) {
 }
 
 function update(context, response, operation, id, key, input) {
-  const { reply, changed, customer } = context.ledger.mutate(operation, id, key, input);
+  const { reply, changed, customer, offers } = context.ledger.mutate(operation, id, key, input);
   answer(response, reply, { status: operation === 'order' ? 201 : 200 });
-  if (changed) context.streams.publish(customer);
+  if (changed) {
+    context.streams.publish(customer);
+    for (const card of offers ?? []) context.streams.publish(card);
+  }
 }
 
 async function assets(response, root, path) {
@@ -80,11 +95,12 @@ async function handle(context, request, response) {
   const target = detail.exec(path);
   ensure(target, 'missing', '找不到该办理入口', 404);
   const [, id, suffix] = target;
-  if (request.method === 'POST' && ['frame', 'take', 'manual', 'cancel'].includes(suffix)) {
+  if (request.method === 'POST' && postActions.has(suffix)) {
     return update(context, response, suffix, id, request.headers['x-counter-request'], await unpack(request));
   }
   ensure(request.method === 'GET', 'method', '该接口不支持此请求方式', 405);
   if (!suffix) return answer(response, ledger.get(id));
+  if (suffix === 'customer') return answer(response, ledger.customer(id));
   if (suffix === 'events') return streams.connect(response, ledger.customer(id));
   if (suffix === 'trace') {
     const after = integer(Number(url.searchParams.get('after') ?? 0), '复盘游标', 0, 1000000);

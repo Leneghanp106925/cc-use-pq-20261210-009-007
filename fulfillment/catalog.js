@@ -15,7 +15,8 @@ export function startingCatalog() {
 
 export const statusNames = {
   waiting: '等待拣取', working: '正在交付', blocked: '暂停交付',
-  manual: '人工接管', complete: '全部取货', partial: '部分取货已结清',
+  manual: '人工接管', substituted: '替代受理待交付',
+  complete: '全部取货', partial: '部分取货已结清',
   empty: '无交付已结清', cancelled: '已撤回',
 };
 
@@ -28,6 +29,7 @@ export const eventNames = {
   order: '建立取货单', arm: '开始拣取', pick: '移入托盘', collect: '确认取货',
   jam: '拣取暂停', take: '确认人工接管', stage: '人工放入托盘',
   hand: '人工交付', short: '人工确认缺货', cancel: '撤回待拣单',
+  offer: '提出替代报价', accept: '顾客受理替代', withdraw: '撤回替代提议',
 };
 
 export function money(cents) {

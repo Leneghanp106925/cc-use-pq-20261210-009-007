@@ -44,6 +44,22 @@ input, select { min-width: 0; width: 100%; min-height: 40px; font: inherit; colo
 .warning { background: #fff0dd; border-color: #a1641e; color: #623b0a; }
 .badge { display: inline-block; white-space: nowrap; border-radius: .3rem; padding: .15rem .45rem; background: #e9edf9; color: #313978; }
 .badge[data-status=blocked] { background: #fff0dd; color: #65410c; }
+.badge[data-status=substituted] { background: #e3f3ec; color: #1d6b4c; }
+.offer { border-inline-start: .3rem solid var(--accent); }
+.offer[data-offer-phase=unavailable], .offer[data-offer-phase=withdrawn],
+.offer[data-offer-phase=expired], .offer[data-offer-phase=short] { border-inline-start-color: #a1641e; background: #fffaf2; }
+.offer[data-offer-phase=delivered] { border-inline-start-color: #1d6b4c; background: #f4faf7; }
+.offer-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.offer-chip { display: inline-block; white-space: nowrap; border-radius: 999px; padding: .18rem .65rem; font-size: .86rem; font-weight: 700; background: #e9edf9; color: #313978; }
+.offer[data-offer-phase=pending] .offer-chip { background: #e6e9fb; color: #2c3480; }
+.offer[data-offer-phase=accepted] .offer-chip { background: #e3f3ec; color: #1d6b4c; }
+.offer[data-offer-phase=delivered] .offer-chip { background: #1d6b4c; color: #fff; }
+.offer[data-offer-phase=unavailable] .offer-chip,
+.offer[data-offer-phase=withdrawn] .offer-chip,
+.offer[data-offer-phase=expired] .offer-chip,
+.offer[data-offer-phase=short] .offer-chip { background: #f6e2c4; color: #623b0a; }
+.offer-quote strong { font-size: 1.12em; color: #2c3480; }
+.ticket-region { min-height: 12rem; }
 .scroll { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: .35rem; margin-block: .6rem; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 caption { text-align: left; font-weight: 680; padding: .5rem .7rem; }

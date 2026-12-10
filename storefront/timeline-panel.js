@@ -4,13 +4,18 @@ import { get } from './http.js';
 import { drawTimeline } from './timeline-plot.js';
 
 function receipt(row) {
+  const extra = row.quote != null
+    ? dom('p', {}, '替代约定金额 ', dom('strong', { 'data-trace-quote': String(row.quote) }, money(row.quote)),
+      row.replacement ? ' · 替代商品 ' + row.replacement : '')
+    : null;
   return [
     dom('h3', {}, '版本 ' + row.rev + ' · ' + eventNames[row.type]),
     dom('p', {}, row.memo),
     dom('p', {}, '当时状态 ' + statusNames[row.status] + ' · 代次 ' + row.epoch
       + (row.seq ? ' · 设备序号 ' + row.seq : '')),
     dom('p', {}, '已交付 ' + money(row.totals.settled) + ' · 托盘 ' + row.totals.tray + ' 件'),
-  ];
+    extra,
+  ].filter(Boolean);
 }
 
 export async function trace(target, id, signal) {

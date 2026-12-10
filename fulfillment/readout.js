@@ -1,7 +1,8 @@
 import { ticketTotals } from './shelf.js';
 import { eventNames } from './catalog.js';
+import { offerView } from './substitution.js';
 
-export function ticketCard(ticket) {
+export function ticketCard(ticket, shelf) {
   const grouped = new Map();
   for (const unit of ticket.units) {
     const row = grouped.get(unit.sku) ?? { sku: unit.sku, title: unit.title, counts: {} };
@@ -11,7 +12,7 @@ export function ticketCard(ticket) {
   const visible = {
     id: ticket.id, revision: ticket.revision, status: ticket.status,
     attendant: ticket.authority === 'staff', lines: [...grouped.values()],
-    totals: ticketTotals(ticket.units),
+    totals: ticketTotals(ticket.units), offer: offerView(ticket, shelf),
   };
   return visible;
 }
@@ -40,8 +41,8 @@ function csvField(value) {
 export function csv(id, rows) {
   return '\ufeff' + [
     ['取货单', id],
-    ['版本', '发生时间', '办理方', '代次', '设备序号', '事件', '实物', '原去向', '新去向', '现场记录', '已交付金额（分）'],
+    ['版本', '发生时间', '办理方', '代次', '设备序号', '事件', '实物', '原去向', '新去向', '现场记录', '已交付金额（分）', '替代约定金额（分）'],
     ...rows.map(row => [row.rev, row.at, row.actor, row.epoch, row.seq, eventNames[row.type],
-      row.unit, row.before, row.after, row.memo, row.totals.settled]),
+      row.unit, row.before, row.after, row.memo, row.totals.settled, row.quote ?? '']),
   ].map(row => row.map(csvField).join(',')).join('\r\n') + '\r\n';
 }
