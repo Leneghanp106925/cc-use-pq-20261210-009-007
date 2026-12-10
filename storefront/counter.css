@@ -8,12 +8,13 @@
   --line: #d5daeb;
 }
 * { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
 body { margin: 0; }
-header { background: #202954; color: white; border-bottom: .23rem solid #a7a4ff; }
+header { background: #202954; color: white; border-bottom: .23rem solid #a7a4ff; min-height: 72px; }
 header a { color: white; }
 .wrap, main, footer { width: min(1120px, calc(100% - 2rem)); margin-inline: auto; }
 .wrap { display: flex; align-items: center; gap: 1rem; justify-content: space-between; flex-wrap: wrap; min-height: 72px; padding-block: .7rem; }
-main { min-height: 65vh; padding-block: clamp(1rem, 5vw, 3rem); }
+main { min-height: calc(100svh - 72px); padding-block: clamp(1rem, 5vw, 3rem); }
 footer { color: var(--hint); padding-block: 1rem; }
 .brand { font-weight: 790; font-size: 1.15rem; text-decoration: none; }
 nav { display: flex; flex-wrap: wrap; gap: .45rem; }

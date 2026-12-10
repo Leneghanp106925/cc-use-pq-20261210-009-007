@@ -28,6 +28,7 @@ export const eventNames = {
   order: '建立取货单', arm: '开始拣取', pick: '移入托盘', collect: '确认取货',
   jam: '拣取暂停', take: '确认人工接管', stage: '人工放入托盘',
   hand: '人工交付', short: '人工确认缺货', cancel: '撤回待拣单',
+  offer: '提出替代提议', accept: '顾客受理替代',
 };
 
 export function money(cents) {

@@ -108,6 +108,15 @@ export function assisted(ticket, input) {
   fits(unit, action.from);
   const memo = note(input.memo);
   unit.state = action.to;
+  if (ticket.offer?.state === 'accepted' && unit.substitute) {
+    if (action.to === 'delivered') ticket.offer.state = 'delivered';
+    else if (action.to === 'short') {
+      // 替代件最终没交到手上，原缺货件重新按未交付结清。
+      ticket.offer.state = 'expired';
+      const original = ticket.units.find(item => item.id === unit.originalUnit);
+      if (original) delete original.replacedBy;
+    }
+  }
   ending(ticket);
   return { type: input.kind, actor: 'staff', unit: unit.id, before, after: unit.state, memo };
 }
@@ -132,6 +141,28 @@ export function assertTicket(ticket) {
     const moving = ticket.units.filter(unit => unit.state === 'moving');
     if (moving.length > 1 || (moving[0]?.id ?? null) !== ticket.active) {
       throw new Error('设备正在处理的实物与托盘记录冲突');
+    }
+    if (ticket.units.some(unit => unit.substitute)) {
+      throw new Error('设备流程不能处理顾客替代件');
+    }
+  }
+  if (ticket.offer) {
+    const original = ticket.units.find(unit => unit.id === ticket.offer.originalUnit);
+    if (!original || original.state !== 'short') throw new Error('替代提议缺少对应缺货原件');
+    const substitutes = ticket.units.filter(unit => unit.substitute);
+    if (substitutes.length > 1) throw new Error('替代件登记重复');
+    if (substitutes.length) {
+      const [unit] = substitutes;
+      if (unit.originalUnit !== original.id) throw new Error('替代件未对应原缺货件');
+      const carries = ticket.offer.state !== 'expired';
+      if (carries && original.replacedBy !== unit.id) throw new Error('原缺货件未标记替代去向');
+      if (!carries && original.replacedBy) throw new Error('已失效的替代仍占用原缺货件');
+      if (unit.cents > ticket.offer.originalCents) throw new Error('替代议定金额超过原件价');
+      if (unit.cents !== ticket.offer.cents) throw new Error('替代件金额与提议金额不一致');
+      if (ticket.offer.state === 'delivered' && unit.state !== 'delivered') throw new Error('替代件未交付却已结案');
+      if (ticket.offer.state !== 'delivered' && unit.state === 'delivered') throw new Error('替代件已交付却未结案');
+    } else if (ticket.offer.state !== 'pending') {
+      throw new Error('没有替代件却已受理提议');
     }
   }
 }

@@ -34,6 +34,8 @@ export function heading(title, hint, further) {
 
 export const badge = status => dom('span', { class: 'badge', 'data-status': status }, statusNames[status]);
 
+export const money = cents => '¥' + (cents / 100).toFixed(2);
+
 export function table(title, columns, rows) {
   return dom('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': title },
     dom('table', {}, dom('caption', {}, title),

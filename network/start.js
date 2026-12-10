@@ -8,7 +8,7 @@ import { createLedger } from '../fulfillment/ledger.js';
 import { csv } from '../fulfillment/readout.js';
 import { createStreams } from './event-stream.js';
 
-const detail = /^\/api\/tickets\/(D-[0-9a-f-]{36})(?:\/(events|trace|proof\.csv|frame|take|manual|cancel))?$/;
+const detail = /^\/api\/tickets\/(D-[0-9a-f-]{36})(?:\/(events|trace|proof\.csv|frame|take|manual|cancel|offer|accept))?$/;
 const chunk = /^\/assets\/[\w-]+\.js$/;
 
 function answer(response, data, options = {}) {
@@ -80,7 +80,7 @@ async function handle(context, request, response) {
   const target = detail.exec(path);
   ensure(target, 'missing', '找不到该办理入口', 404);
   const [, id, suffix] = target;
-  if (request.method === 'POST' && ['frame', 'take', 'manual', 'cancel'].includes(suffix)) {
+  if (request.method === 'POST' && ['frame', 'take', 'manual', 'cancel', 'offer', 'accept'].includes(suffix)) {
     return update(context, response, suffix, id, request.headers['x-counter-request'], await unpack(request));
   }
   ensure(request.method === 'GET', 'method', '该接口不支持此请求方式', 405);

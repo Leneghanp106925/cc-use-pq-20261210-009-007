@@ -22,7 +22,11 @@ export async function buy(page) {
 
 export async function transition(page, kind, unit, memo, revision, manual = false) {
   await page.getByLabel('现场动作', { exact: true }).selectOption(kind);
-  await page.getByLabel('商品单位', { exact: true }).selectOption(unit);
+  const select = page.getByLabel('商品单位', { exact: true });
+  // 替代件在选项里以（替代件）标注，沿用同一份人工凭据。
+  const option = select.locator('option').filter({ hasText: unit + '（替代件）' });
+  if (await option.count()) await select.selectOption({ label: await option.innerText() });
+  else await select.selectOption(unit);
   await page.getByLabel('现场凭据', { exact: true }).fill(memo);
   await page.getByRole('button', { name: manual ? '保存人工处理' : '发送设备回执', exact: true }).click();
   await page.locator('[data-revision="' + revision + '"]').waitFor();
@@ -69,4 +73,40 @@ export async function inspect(page) {
   assert.match(normalized, /确认货架确无该件/);
   assert.doesNotMatch(normalized, /中断前滞留回执/);
   return normalized;
+}
+
+export async function buyGrain(page, quantity = 7) {
+  await page.getByLabel('谷物棒数量', { exact: true }).fill(String(quantity));
+  assert.match(await page.locator('output').textContent(), new RegExp('¥' + (7.5 * quantity).toFixed(2)));
+  await page.getByRole('button', { name: '提交取货单' }).click();
+  await pageAt(page, '取货进度');
+  await viewStatus(page, 'waiting');
+  return page.url().split('/').at(-1);
+}
+
+export async function propose(page, unit, sku, cents, memo, revision) {
+  await page.getByRole('heading', { name: '提出一次替代', exact: true }).waitFor();
+  await page.getByLabel('缺货原件', { exact: true }).selectOption(unit);
+  await page.getByLabel('替代商品', { exact: true }).selectOption(sku);
+  await page.getByLabel('议定金额（分）', { exact: true }).fill(String(cents));
+  await page.getByLabel('现场凭据', { exact: true }).fill(memo);
+  await page.getByRole('button', { name: '提出替代提议', exact: true }).click();
+  await page.locator('[data-revision="' + revision + '"]').waitFor();
+  await pageAt(page, '现场办理');
+}
+
+export async function acceptOffer(page) {
+  const control = page.getByRole('button', { name: /^接受替代/ });
+  await control.waitFor();
+  await control.click();
+  await page.getByText('已受理，商品交到手上后才计入结算。').waitFor();
+}
+
+export async function readOffer(page) {
+  return {
+    terms: await page.locator('[data-offer=terms]').innerText(),
+    settled: await page.locator('[data-total=settled]').innerText(),
+    unpaid: await page.locator('[data-total=unpaid]').innerText(),
+    open: await page.getByText(/^尚待办理/).innerText(),
+  };
 }

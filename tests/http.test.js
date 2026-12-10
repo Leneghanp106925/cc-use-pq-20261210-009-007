@@ -191,3 +191,81 @@ test('静态资源、正文大小、媒体类型和不存在的取货单各自�
     assert.equal((await response.json()).code, code);
   }
 });
+
+test('替代提议只可由店员提出，顾客在原链接受理并占用库存后才交付结算', async t => {
+  const http = await session(t);
+  const id = await placed(http, 'offer-order');
+  const url = '/api/tickets/' + id;
+  const unit = seq => seq <= 2 ? 'T01-1' : 'S01-1';
+  const kind = seq => ['arm', 'pick', 'arm', 'jam'][seq - 1];
+  const frame = seq => ({ epoch: 1, seq, unit: unit(seq), kind: kind(seq), memo: '现场 ' + seq });
+  assert.equal((await http.send(url + '/frame', 'f1', frame(1))).status, 200);
+  assert.equal((await http.send(url + '/frame', 'f2', frame(2))).status, 200);
+  assert.equal((await http.send(url + '/frame', 'f3', frame(3))).status, 200);
+  assert.equal((await http.send(url + '/frame', 'f4', frame(4))).status, 200);
+  const revision = async () => (await (await http.get(url)).json()).revision;
+  assert.equal((await http.send(url + '/take', 'take', { revision: await revision(), memo: '接管'
+  })).status, 200);
+  assert.equal((await http.send(url + '/manual', 'hand-soda', { revision: await revision(),
+    kind: 'hand', unit: 'T01-1', memo: '交付苏打' })).status, 200);
+  assert.equal((await http.send(url + '/manual', 'short', { revision: await revision(),
+    kind: 'short', unit: 'S01-1', memo: '米饼缺货' })).status, 200);
+  const customer = await (await http.get(url)).json();
+  assert.equal(customer.offer, undefined);
+  const proposed = await http.send(url + '/offer', 'offer', { revision: await revision(),
+    unit: 'S01-1', sku: 'S02', cents: 450, memo: '改谷物棒' });
+  assert.equal(proposed.status, 200);
+  assert.equal((await proposed.json()).status, 'partial');
+  const raw = await (await http.get(url)).json();
+  assert.equal(raw.offer.state, 'pending');
+  assert.equal(raw.offer.originalCents, 490);
+  const snapshot = await frames(http, id);
+  const pending = (await snapshot.next()).body;
+  snapshot.close();
+  assert.equal(pending.offer.state, 'pending');
+  assert.equal(pending.offer.acceptable, true);
+  assert.equal(pending.offer.cents, 450);
+  assert.equal(pending.offer.substituteUnit, null);
+  assert.equal(pending.offer.available, 8);
+  const menuDuring = await (await http.get('/api/menu')).json();
+  assert.equal(menuDuring.items.find(item => item.sku === 'S02').available, 8);
+  const acceptInput = { revision: await revision(), sku: 'S02', memo: '顾客受理' };
+  const accepted = await http.send(url + '/accept', 'accept', acceptInput);
+  assert.equal(accepted.status, 200);
+  const receipt = await accepted.json();
+  assert.equal(receipt.status, 'manual');
+  const afterView = await frames(http, id);
+  const after = (await afterView.next()).body;
+  afterView.close();
+  assert.equal(after.offer.state, 'accepted');
+  assert.equal(after.offer.substituteUnit, 'S02-S01-1-ALT');
+  assert.equal(after.offer.acceptable, false);
+  assert.equal(after.totals.settled, 650);
+  assert.equal(after.totals.open, 450);
+  const menuAfter = await (await http.get('/api/menu')).json();
+  assert.equal(menuAfter.items.find(item => item.sku === 'S02').available, 7);
+  const replay = await http.send(url + '/accept', 'accept', acceptInput);
+  assert.deepEqual(await replay.json(), receipt);
+  assert.equal((await http.send(url + '/accept', 'accept-again', { revision: await revision(),
+    sku: 'S02', memo: '再次受理' })).status, 409);
+  const staged = await http.send(url + '/manual', 'stage-alt', { revision: await revision(),
+    kind: 'stage', unit: 'S02-S01-1-ALT', memo: '放入替代件' });
+  assert.equal((await staged.json()).status, 'manual');
+  const handed = await http.send(url + '/manual', 'hand-alt', { revision: await revision(),
+    kind: 'hand', unit: 'S02-S01-1-ALT', memo: '交付替代件' });
+  assert.equal((await handed.json()).status, 'partial');
+  const settledView = await frames(http, id);
+  const settled = (await settledView.next()).body;
+  settledView.close();
+  assert.equal(settled.offer.state, 'delivered');
+  assert.equal(settled.totals.settled, 1100);
+  assert.equal(settled.totals.unpaid, 0);
+  assert.equal(settled.lines.find(line => line.sku === 'S01').counts.short, 1);
+  const trace = await (await http.get(url + '/trace?after=8&limit=10')).json();
+  assert.deepEqual(trace.rows.map(row => row.type), ['offer', 'accept', 'stage', 'hand']);
+  assert.equal(trace.rows[0].amount, 450);
+  const csv = await (await http.get(url + '/proof.csv')).text();
+  assert.match(csv, /提出替代提议/);
+  assert.match(csv, /顾客受理替代/);
+  assert.match(csv, /"450"/);
+});

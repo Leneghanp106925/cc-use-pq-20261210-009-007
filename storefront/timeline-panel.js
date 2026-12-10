@@ -7,8 +7,8 @@ function receipt(row) {
   return [
     dom('h3', {}, '版本 ' + row.rev + ' · ' + eventNames[row.type]),
     dom('p', {}, row.memo),
-    dom('p', {}, '当时状态 ' + statusNames[row.status] + ' · 代次 ' + row.epoch
-      + (row.seq ? ' · 设备序号 ' + row.seq : '')),
+    dom('p', { 'data-amount': row.amount ?? '' }, '当时状态 ' + statusNames[row.status] + ' · 代次 ' + row.epoch
+      + (row.seq ? ' · 设备序号 ' + row.seq : '') + (row.amount ? ' · 议定 ' + money(row.amount) : '')),
     dom('p', {}, '已交付 ' + money(row.totals.settled) + ' · 托盘 ' + row.totals.tray + ' 件'),
   ];
 }

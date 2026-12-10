@@ -45,12 +45,14 @@ export function reserve(index, lines) {
 export function ticketTotals(units) {
   const result = { ordered: 0, settled: 0, unpaid: 0, open: 0, tray: 0, collected: 0 };
   for (const unit of units) {
-    result.ordered += unit.cents;
+    // 原单合计只保留原件；替代件按议定金额计入应付与结算，且不超过原件价。
+    if (!unit.substitute) result.ordered += unit.cents;
     if (unit.state === 'delivered') {
       result.settled += unit.cents;
       result.collected++;
     } else if (unit.state === 'short' || unit.state === 'voided') {
-      result.unpaid += unit.cents;
+      // 已替代的缺货件保留事实但不重复计费；替代件自身按议定金额核算。
+      if (!unit.substitute && !unit.replacedBy) result.unpaid += unit.cents;
     } else {
       result.open += unit.cents;
       if (unit.state === 'tray') result.tray++;

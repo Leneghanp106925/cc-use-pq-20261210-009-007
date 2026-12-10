@@ -3,10 +3,12 @@ import { assertCatalog, startingCatalog } from './catalog.js';
 import { ensure, stable, token } from './contract.js';
 import { shelfState } from './shelf.js';
 import { assertTicket, assisted, cancel, deviceFrame, frameInput, order, takeOver } from './process.js';
+import { acceptOffer, proposeOffer } from './offer.js';
 import { shiftFigures, stockProof } from './reconcile.js';
 import { stationRow, ticketCard, traceRow } from './readout.js';
 
 const operations = { take: takeOver, manual: assisted, cancel };
+const offering = new Set(['offer', 'accept']);
 
 export function createLedger(path, options = {}) {
   const clock = options.clock ?? (() => new Date().toISOString());
@@ -64,8 +66,10 @@ export function createLedger(path, options = {}) {
       }
       let ticket;
       let event;
+      let shelf;
       if (action === 'order') {
-        ({ ticket, event } = order(shelfState(catalog, tickets()), input));
+        shelf = shelfState(catalog, tickets());
+        ({ ticket, event } = order(shelf, input));
       } else {
         ticket = get(id);
         if (action === 'frame') {
@@ -81,6 +85,11 @@ export function createLedger(path, options = {}) {
           }
           event = deviceFrame(ticket, frame);
           stampFrame.run(id, frame.epoch, frame.seq, body, ticket.revision + 1);
+        } else if (offering.has(action)) {
+          shelf = shelfState(catalog, tickets());
+          event = action === 'offer'
+            ? proposeOffer(ticket, input, shelf)
+            : acceptOffer(ticket, input, shelf);
         } else {
           ensure(Object.hasOwn(operations, action), 'action', '未知办理请求', 404);
           event = operations[action](ticket, input);
@@ -89,12 +98,12 @@ export function createLedger(path, options = {}) {
       }
       assertTicket(ticket);
       write.run(ticket.id, JSON.stringify(ticket));
-      shelfState(catalog, tickets());
+      shelf = shelfState(catalog, tickets());
       record.run(ticket.id, ticket.revision, JSON.stringify(traceRow(ticket, event, clock())));
       const reply = { id: ticket.id, revision: ticket.revision, status: ticket.status };
       receipt.run(nonce, signature, JSON.stringify(reply));
       db.exec('COMMIT');
-      return { reply, changed: true, customer: ticketCard(ticket) };
+      return { reply, changed: true, customer: ticketCard(ticket, shelf) };
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
@@ -118,7 +127,7 @@ export function createLedger(path, options = {}) {
       return { tickets: latest.map(stationRow), counts: shiftFigures(latest) };
     },
     inventory: () => stockProof(catalog, tickets()),
-    customer: id => ticketCard(get(id)),
+    customer: id => ticketCard(get(id), shelfState(catalog, tickets())),
     close: () => db.close(),
   };
 }
